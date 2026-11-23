@@ -90,7 +90,7 @@ using Microsoft.Web.WebView2.Core;
 // actions drink (記一杯水) and pomodoro do not show a hidden window (ShowRescue.MenuShows).
 public class AppHost
 {
-    public const string Version = "1.1.11";   // also the exe's version block (AssemblyInfo.cs) and the page's 關於
+    public const string Version = "1.1.12";   // also the exe's version block (AssemblyInfo.cs) and the page's 關於
     const string Origin = "https://app.qjz/";
     const int MaxCssSize = 4096;     // largest page size accepted from setLayout, CSS px
     const int MaxHitRects = 64;
@@ -111,6 +111,7 @@ public class AppHost
     readonly AutoStart autoStart = new AutoStart();
     readonly PauseGate gate = new PauseGate();
     readonly Presentation presentation;
+    readonly StillWatch still;   // 1.1.12: away or covered, the page holds the pet still
     readonly ApplicationContext context = new ApplicationContext();
     readonly System.Windows.Forms.Timer quitTimer = new System.Windows.Forms.Timer();
     readonly MenuEscape menuEscape;   // Esc for the menu while it cannot get the keyboard (no-activate layouts)
@@ -202,6 +203,8 @@ public class AppHost
         window.CloseRequested += delegate { wantVisible = false; ApplyVisibility(); };   // Alt+F4: hide; 結束 quits
         window.FormClosing += OnClosing;
         presentation = new Presentation(Presentation.Query, Presentation.ZOrder, Presentation.MonitorRects, PetMonitor);
+        still = new StillWatch(StillWatch.IdleMs, PetCovered);
+        still.Changed += delegate(bool on) { Send("still", new { on = on }); };
 
         quitTimer.Interval = QuitWaitMs;
         quitTimer.Tick += delegate { Quit(); };
@@ -382,6 +385,7 @@ public class AppHost
         ArmFirstShow();   // the page answers init with its first setLayout
         // the current state, after anything that was queued
         Send("visibility", new { visible = gate.Running });
+        Send("still", new { on = still.Still });
         Send("fullscreen", FullscreenPayload());
         if (hotkeyFailure != null) Send("hotkeyFailed", hotkeyFailure);
         foreach (string file in files.Unreadable) Send("storageError", new { file = file, reason = "unreadable" });
@@ -889,6 +893,7 @@ public class AppHost
     {
         window.SuspendHitPolling(!gate.Running);
         presentation.Suspend(!gate.Running);   // 1.1.12: nothing to check while hidden or locked; back on, it checks at once
+        still.Run(gate.Running);
         Send("visibility", new { visible = gate.Running });
     }
 
@@ -964,6 +969,13 @@ public class AppHost
     void StepBehind()
     {
         if (window.IsHandleCreated) CoverCheck.KeepBelow(window.Handle, presentation.Window);
+    }
+
+    // 1.1.12 (StillWatch): the shown pet window is hidden under the windows above it.
+    bool PetCovered()
+    {
+        if (!window.IsHandleCreated || !window.Visible) return false;
+        return StillWatch.Covered(window.Bounds, Presentation.WindowsAbove(window.Handle));
     }
 
     // The monitor the pet window is on, by its rect (the hidden window PrePlace placed counts too).
@@ -1298,6 +1310,7 @@ public class AppHost
         if (window.IsHandleCreated) HotKey.Unregister(window.Handle);
         if (session != null) session.Dispose();
         presentation.Dispose();
+        still.Dispose();
         SingleInstance.Stop();
     }
 

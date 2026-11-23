@@ -1569,7 +1569,8 @@ QJZ.layouts = (function () {
   function floatPlus(m) {
     var now = app().nowMs(), cents = shownCents(), gap = plusAt === null || now - plusAt > 2500 || now < plusAt;
     plusAt = now;
-    if (gap || !m.plus || m.masked || plusCents === null || cents < plusCents) { plusCents = cents; return; }
+    // 1.1.12: none while held still (app state.still): a 1.2 s float every second would keep the window drawing
+    if (gap || !m.plus || m.masked || app().state.still || plusCents === null || cents < plusCents) { plusCents = cents; return; }
     if (cents === plusCents) return;
     var d = cents - plusCents;
     plusCents = cents;

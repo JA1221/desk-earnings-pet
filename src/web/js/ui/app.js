@@ -53,12 +53,12 @@ window.QJZ = window.QJZ || {};
 // 省電模式 (§5.9): while settings.display.powerSaver the tick runs every SAVER_TICK_MS (the money moves 4 times a
 // second, not 10; a change restarts the running interval at once), and html.saver tells the CSS and the layouts.
 QJZ.app = (function () {
-  var SAVE_DELAY = 1000, TICK_MS = 100, SAVER_TICK_MS = 250, QUIET_GAP_MS = 5000, REFRESH_MS = 60000;
+  var SAVE_DELAY = 1000, TICK_MS = 100, SAVER_TICK_MS = 250, STILL_TICK_MS = 1000, QUIET_GAP_MS = 5000, REFRESH_MS = 60000;
 
   var state = {
     settings: null, history: null, today: null, snap: null, rates: null, snacks: 0, mood: null,
     pendingQuestion: null, startHint: null, ready: false, paused: false, version: null, updatedTo: null, forceOpaque: false,
-    hotkeyFailed: null, storageError: null, storageErrors: [], update: null,
+    hotkeyFailed: null, storageError: null, storageErrors: [], update: null, still: false,
     zoomApplied: null   // the WebView2 zoom the host applied (zoomApplied; it may be under settings.zoom where it does not fit)
   };
   var listeners = { tick: [], second: [], refresh: [], change: [], started: [], milestone: [], notice: [] };
@@ -294,7 +294,8 @@ QJZ.app = (function () {
     if (sec !== lastSec) { lastSec = sec; emit('second', state.snap); }
   }
   // The tick's interval: 100 ms, or 250 ms with 省電模式.
-  function tickMs() { return state.settings && state.settings.display.powerSaver ? SAVER_TICK_MS : TICK_MS; }
+  // 1.1.12: once a second while held still (still {on}: nobody sees the pet move).
+  function tickMs() { return state.still ? STILL_TICK_MS : state.settings && state.settings.display.powerSaver ? SAVER_TICK_MS : TICK_MS; }
   function startTick() {
     if (tickTimer || !tickEnabled) return;
     tickEvery = tickMs();
@@ -333,6 +334,16 @@ QJZ.app = (function () {
       stopTick();
       startRefresh();
     }
+  }
+
+  // 1.1.12: host still {on}: the user is away or the window covered. Every animation freezes (html.still) and the tick
+  // slows to once a second; the money, the reminders and the saves go on as ever. Off: back to normal at once.
+  function onStill(msg) {
+    var on = !!(msg && msg.on);
+    if (on === state.still) return;
+    state.still = on;
+    document.documentElement.classList.toggle('still', on);
+    if (tickTimer && tickEvery !== tickMs()) { stopTick(); startTick(); }
   }
 
   function onSession(msg) {
@@ -571,6 +582,7 @@ QJZ.app = (function () {
     bridge.on('init', onInit);
     bridge.on('session', onSession);
     bridge.on('visibility', onVisibility);
+    bridge.on('still', onStill);
     bridge.on('hotkeyFailed', onHotkeyFailed);
     bridge.on('storageError', onStorageError);
     bridge.on('updateResult', onUpdateResult);
@@ -596,8 +608,9 @@ QJZ.app = (function () {
     state.settings = state.history = state.today = state.snap = state.rates = null;
     state.snacks = 0; state.pendingQuestion = null; state.startHint = null; state.ready = false; state.paused = false;
     state.hotkeyFailed = state.storageError = null; state.storageErrors = []; state.version = state.updatedTo = null; state.forceOpaque = false;
-    state.update = null; state.zoomApplied = null;
+    state.update = null; state.zoomApplied = null; state.still = false;
     document.documentElement.classList.remove('paused');
+    document.documentElement.classList.remove('still');
     document.documentElement.classList.remove('opaque');
     document.documentElement.classList.remove('saver');
     document.documentElement.classList.remove('dark');

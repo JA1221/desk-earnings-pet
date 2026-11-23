@@ -2655,6 +2655,14 @@
       eq(out.length, 0, 'no float for the time hidden');
       e.tick(at(12, 10, 10, 41));
       ok(out.length === 1 && /^\+0\.0[78]$/.test(out[0].text), 'then one second\'s rise: ' + (out[0] && out[0].text));
+      // 1.1.12: held still (the user away, the window covered): none; back, one second's rise again, not the whole wait
+      out.length = 0;
+      e.bridge.emit({ type: 'still', on: true });
+      for (t = at(12, 10, 10, 42); t <= at(12, 10, 10, 52); t += 1000) e.tick(t);
+      eq(out.length, 0, 'none while still');
+      e.bridge.emit({ type: 'still', on: false });
+      e.tick(at(12, 10, 10, 53));
+      ok(out.length === 1 && /^\+0\.0[78]$/.test(out[0].text), 'after still: ' + (out[0] && out[0].text));
       // lunch: none; the first after it is one second's worth
       out.length = 0;
       for (t = at(12, 12, 0, 0); t <= at(12, 13, 0, 0); t += 30000) e.tick(t);

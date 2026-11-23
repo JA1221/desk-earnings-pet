@@ -20,6 +20,8 @@ html,body{font-family:var(--font);color:var(--text)}
 
 /* animations pause when the window is hidden / locked (host sends visibility:false) */
 html.paused *,html.paused *::before,html.paused *::after{animation-play-state:paused!important}
+/* 1.1.12: held still (host still {on}: the user away, or the window covered): the same freeze, the page running on */
+html.still *,html.still *::before,html.still *::after{animation-play-state:paused!important;transition:none!important}
 /* 省電模式 (settings.display.powerSaver; QJZ.app sets html.saver): no decorative loop outside the pet. These are the
    atoms' (the status pulse, the progress stripes); layouts.css stops the layouts' own. */
 html.saver .status i::after{animation:none;will-change:auto}

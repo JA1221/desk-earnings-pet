@@ -1,7 +1,67 @@
 using System;
+using System.Collections.Generic;
+using System.Drawing;
 
 public static class PauseGateTests
 {
+    // 1.1.12 (StillWatch): away after 5 minutes without input.
+    public static void Test_StillWhenAway()
+    {
+        Assert.True(!StillWatch.Away(0), "just typed");
+        Assert.True(!StillWatch.Away(StillWatch.AwayMs - 1), "a moment short of 5 minutes");
+        Assert.True(StillWatch.Away(StillWatch.AwayMs), "5 minutes");
+        Assert.True(StillWatch.Away(uint.MaxValue), "a long time");
+    }
+
+    // 1.1.12 (StillWatch): covered when the windows above hide every pixel of the pet window, alone or together.
+    public static void Test_StillWhenCovered()
+    {
+        Rectangle pet = new Rectangle(100, 100, 400, 300);
+        Assert.True(!StillWatch.Covered(pet, new Rectangle[0]), "nothing above");
+        Assert.True(StillWatch.Covered(pet, new[] { new Rectangle(0, 0, 1920, 1040) }), "a maximized window");
+        Assert.True(StillWatch.Covered(pet, new[] { pet }), "exactly");
+        Assert.True(!StillWatch.Covered(pet, new[] { new Rectangle(0, 0, 1920, 399) }), "1 px row shows");
+        Assert.True(!StillWatch.Covered(pet, new[] { new Rectangle(101, 0, 1920, 1040) }), "1 px column shows");
+        Assert.True(StillWatch.Covered(pet, new[] { new Rectangle(0, 0, 300, 1040), new Rectangle(300, 0, 900, 1040) }), "two side by side");
+        Assert.True(StillWatch.Covered(pet, new[] { new Rectangle(0, 0, 1920, 250), new Rectangle(0, 250, 1920, 800) }), "two stacked");
+        Assert.True(!StillWatch.Covered(pet, new[] { new Rectangle(0, 0, 1920, 250), new Rectangle(0, 260, 1920, 800) }), "a gap between");
+        Assert.True(StillWatch.Covered(pet, new[] { new Rectangle(200, 200, 50, 50), new Rectangle(0, 0, 1920, 1040) }),
+            "a small one, then a big one");
+        Assert.True(!StillWatch.Covered(new Rectangle(0, 0, 0, 0), new[] { new Rectangle(0, 0, 1920, 1040) }), "no window rect");
+        Assert.True(!StillWatch.Covered(pet, null), "unknown");
+    }
+
+    // 1.1.12: the watch flips once per change and holds while not running.
+    public static void Test_StillWatchFlipsOnChange()
+    {
+        uint idle = 0;
+        bool cov = false;
+        var got = new List<bool>();
+        using (var w = new StillWatch(delegate { return idle; }, delegate { return cov; }))
+        {
+            w.Changed += delegate(bool on) { got.Add(on); };
+            w.Check();
+            Assert.Eq(0, got.Count, "not still at first: nothing");
+            idle = StillWatch.AwayMs;
+            w.Check();
+            w.Check();
+            Assert.Eq(1, got.Count, "away: once");
+            Assert.True(got[0] && w.Still, "still");
+            idle = 0; cov = true;
+            w.Check();
+            Assert.Eq(1, got.Count, "back, but covered: still, no change");
+            cov = false;
+            w.Check();
+            Assert.Eq(2, got.Count, "uncovered: off");
+            Assert.True(!got[1] && !w.Still, "moving again");
+        }
+        using (var w = new StillWatch(delegate { throw new InvalidOperationException(); }, delegate { return true; }))
+        {
+            w.Check();
+            Assert.True(!w.Still, "a failing check never holds the pet still");
+        }
+    }
+
     public static void Test_RunsOnlyWhenShownAndUnlocked()
     {
         var g = new PauseGate();

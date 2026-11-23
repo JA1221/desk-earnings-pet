@@ -263,6 +263,42 @@
     eq([got[1].count, got[1].quiet, got[1].gained], [4, false, 1]);
     QJZ.app._reset();
   });
+  // 1.1.12: held still (host still {on}: the user away, the window covered) every animation freezes (html.still) and the
+  // tick runs once a second; the money still counts and nothing else stops. Off: the 100 ms tick and the animations at once.
+  test('app: still freezes the animations and slows the tick to 1 s; off brings both back', function () {
+    var calls = [], si = window.setInterval, ci = window.clearInterval;
+    window.setInterval = function (fn, ms) { var h = { fn: fn, ms: ms, live: true }; calls.push(h); return h; };
+    window.clearInterval = function (h) { if (h && h.live !== undefined) h.live = false; };
+    function live(ms) { return calls.filter(function (h) { return h.live && h.ms === ms; }); }
+    var root = document.documentElement;
+    try {
+      QJZ.app._reset();
+      var handlers = {}, clock = { ms: at(12, 10, 0) }, ticks = 0;
+      var bridge = { send: function () {}, on: function (t, f) { handlers[t] = f; }, emit: function (m) { handlers[m.type](m); } };
+      QJZ.app.start({ bridge: bridge, now: function () { return clock.ms; } });
+      QJZ.app.on('tick', function () { ticks++; });
+      bridge.emit({ type: 'init', settings: SETTINGS, history: hist([rec('2026-11-12', 540, {})]), probeMs: null, nowMs: clock.ms, version: 't' });
+      bridge.emit({ type: 'visibility', visible: true });
+      eq([live(100).length, live(1000).length, root.classList.contains('still')], [1, 0, false], 'normal');
+      var before = QJZ.app.state.snap.earned;
+      bridge.emit({ type: 'still', on: true });
+      eq([live(100).length, live(1000).length, root.classList.contains('still')], [0, 1, true], 'still: 1 s tick, frozen');
+      eq(getComputedStyle(root.querySelector('body')).animationPlayState, 'paused', 'html.still pauses animations');
+      clock.ms = at(12, 10, 30); ticks = 0;
+      live(1000)[0].fn();
+      eq(ticks, 1, 'the slow tick still ticks');
+      ok(QJZ.app.state.snap.earned > before, 'the money still counts');
+      bridge.emit({ type: 'still', on: true });
+      eq(live(1000).length, 1, 'still twice: one tick');
+      bridge.emit({ type: 'visibility', visible: false });
+      eq([live(100).length, live(1000).length], [0, 0], 'hidden: no tick at all');
+      bridge.emit({ type: 'visibility', visible: true });
+      eq([live(100).length, live(1000).length], [0, 1], 'shown again while still: the slow one');
+      bridge.emit({ type: 'still', on: false });
+      eq([live(100).length, live(1000).length, root.classList.contains('still')], [1, 0, false], 'off: back at once');
+    } finally { QJZ.app._reset(); window.setInterval = si; window.clearInterval = ci; }
+    ok(!root.classList.contains('still'), 'reset clears it');
+  });
   // Review M-3: hidden or locked, the 100 ms tick stops; a slow refresh (every 60 s) keeps the day and the numbers the
   // menu shows current (refresh event), without celebrating: a milestone crossed meanwhile stays quiet for the re-show.
   test('app: while hidden a slow refresh (60 s) rolls the day over and announces it; it stops when shown', function () {

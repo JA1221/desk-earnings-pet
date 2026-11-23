@@ -237,6 +237,26 @@ public class Presentation : IDisposable
         return list;
     }
 
+    // 1.1.12 (StillWatch): the visible frames of the windows above hwnd in the z-order that the full-screen check counts
+    // (not skipped: no shell, tool, cloaked, minimized or click-through window, none of this app's). Never throws.
+    public static IList<Rectangle> WindowsAbove(IntPtr hwnd)
+    {
+        List<Rectangle> list = new List<Rectangle>();
+        try
+        {
+            IntPtr shell = Native.GetShellWindow(), desktop = Native.GetDesktopWindow(), h = hwnd;
+            for (int n = 0; n < MaxWindows; n++)   // up from hwnd: none at all for a pet at the top
+            {
+                h = Native.GetWindow(h, Native.GW_HWNDPREV);
+                if (h == IntPtr.Zero) break;
+                TopWindow w = Describe(h, shell, desktop);
+                if (!w.Skipped && w.Bounds.Width > 0 && w.Bounds.Height > 0) list.Add(w.Bounds);
+            }
+        }
+        catch (Exception) { }
+        return list;
+    }
+
     static TopWindow Describe(IntPtr h, IntPtr shell, IntPtr desktop)
     {
         TopWindow w = new TopWindow();
