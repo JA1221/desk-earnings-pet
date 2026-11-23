@@ -21,8 +21,11 @@ using System.Windows.Forms;
 //   through ApplyTopmost, below it in the z-order) and sends the page fullscreen {on, here}. Monitor is the full-screen
 //   monitor that matters: the pet's when here, else the first full-screen one (null for QUNS alone).
 // Checked every 2 s on the UI thread, 150 ms after a top-level window of another process comes to the foreground,
-// shows, hides, moves or sizes, is minimized or restored, or is cloaked (WinEvent hooks, out of context), and whenever
-// the host asks (Poll). Changed fires only when on or here flips; WindowChanged when another window covers the pet's
+// shows, hides, is minimized or restored, or is cloaked, or moves or sizes in a way that can matter (MoveMatters: it
+// now spans a whole monitor, or something is full screen already) (WinEvent hooks, out of context), and whenever the
+// host asks (Poll). 1.1.12: any window that kept moving (a progress dialog, an animated window, a drag) used to run the
+// whole check 6 times a second; the z-order walk also stops once every monitor has its front window (ZOrder), and
+// Suspend stops it all while the pet is hidden or the session locked. Changed fires only when on or here flips; WindowChanged when another window covers the pet's
 // monitor while here stays true (a slide show closed over a full-screen video, the pet moved to another full-screen
 // monitor), so the host can step behind that one too.
 public class Presentation : IDisposable
@@ -51,13 +54,16 @@ public class Presentation : IDisposable
         "Windows.UI.Core.CoreWindow", "XamlExplorerHostIslandWindow", "MultitaskingViewFrame", "TaskSwitcherWnd", "ForegroundStaging" };
     static readonly uint OwnPid = (uint)System.Diagnostics.Process.GetCurrentProcess().Id;
     readonly Func<int> query;
-    readonly Func<IList<TopWindow>> zOrder;
+    readonly Func<Rectangle[], IList<TopWindow>> zOrder;
     readonly Func<Rectangle[]> monitors;
     readonly Func<Rectangle?> petMonitor;
     readonly List<IntPtr> hooks = new List<IntPtr>();
     Native.WinEventProc hookProc;   // kept alive while hooked
     System.Windows.Forms.Timer timer;
     System.Windows.Forms.Timer settle;
+    Rectangle[] lastMonitors = new Rectangle[0];   // the monitors at the last poll, for MoveMatters
+    bool suspended;
+    static readonly StringBuilder ClassName = new StringBuilder(256);   // UI thread only
 
     // One top-level window, as the z-order walk sees it (ZOrder in the app, fakes in tests). Physical px.
     public struct TopWindow
@@ -83,9 +89,10 @@ public class Presentation : IDisposable
     {
     }
 
-    // query: the current QUNS state, or -1 when unknown (Query). zOrder: the top-level windows, top first (ZOrder).
-    // monitors: every monitor's rect (MonitorRects). petMonitor: the pet window's monitor rect, null before it has a place.
-    public Presentation(Func<int> query, Func<IList<TopWindow>> zOrder, Func<Rectangle[]> monitors, Func<Rectangle?> petMonitor)
+    // query: the current QUNS state, or -1 when unknown (Query). zOrder: the top-level windows, top first, at least down
+    // to the front window of each of the monitors it is given (ZOrder). monitors: every monitor's rect (MonitorRects).
+    // petMonitor: the pet window's monitor rect, null before it has a place.
+    public Presentation(Func<int> query, Func<Rectangle[], IList<TopWindow>> zOrder, Func<Rectangle[]> monitors, Func<Rectangle?> petMonitor)
     {
         this.query = query;
         this.zOrder = zOrder;
@@ -158,6 +165,31 @@ public class Presentation : IDisposable
         return false;
     }
 
+    // A top-level window moved or sized to rect (its window rect, invisible borders and all: never smaller than the
+    // visible frame): worth a check when it now spans a whole monitor (it may have gone full screen), or when something
+    // is full screen already (it may have left, or come in front of it). Every other move cannot change the answer.
+    public static bool MoveMatters(Rectangle rect, Rectangle[] monitors, bool on)
+    {
+        if (on) return true;
+        if (monitors == null || rect.Width <= 0 || rect.Height <= 0) return false;
+        foreach (Rectangle m in monitors)
+            if (rect.Contains(m)) return true;
+        return false;
+    }
+
+    // The z-order walk may stop after w: every monitor in monitors has its front window (the first one not skipped,
+    // with an area, that overlaps it: what CoveringWindow looks at). found tracks them across calls.
+    public static bool AllFound(TopWindow w, Rectangle[] monitors, bool[] found)
+    {
+        bool all = true;
+        for (int i = 0; i < monitors.Length; i++)
+        {
+            if (!found[i] && !w.Skipped && w.Bounds.Width > 0 && w.Bounds.Height > 0 && w.Bounds.IntersectsWith(monitors[i])) found[i] = true;
+            all &= found[i];
+        }
+        return all;
+    }
+
     // Window classes of the desktop and the shell (never full screen).
     public static bool ShellClass(string className)
     {
@@ -184,17 +216,21 @@ public class Presentation : IDisposable
         return r;
     }
 
-    // The top-level windows now, top of the z-order first. Never throws.
-    public static IList<TopWindow> ZOrder()
+    // The top-level windows now, top of the z-order first, down to the front window of each of monitors (AllFound; null
+    // or none: all of them). Never throws.
+    public static IList<TopWindow> ZOrder(Rectangle[] monitors)
     {
         List<TopWindow> list = new List<TopWindow>();
+        Rectangle[] mons = monitors ?? new Rectangle[0];
+        bool[] found = new bool[mons.Length];
         try
         {
             IntPtr shell = Native.GetShellWindow(), desktop = Native.GetDesktopWindow();
             Native.EnumWindows(delegate(IntPtr h, IntPtr l)
             {
-                list.Add(Describe(h, shell, desktop));
-                return list.Count < MaxWindows;
+                TopWindow w = Describe(h, shell, desktop);
+                list.Add(w);
+                return list.Count < MaxWindows && !(mons.Length > 0 && AllFound(w, mons, found));
             }, IntPtr.Zero);
         }
         catch (Exception) { }
@@ -224,8 +260,8 @@ public class Presentation : IDisposable
 
     static string ClassOf(IntPtr hwnd)
     {
-        StringBuilder sb = new StringBuilder(256);
-        return Native.GetClassName(hwnd, sb, sb.Capacity) > 0 ? sb.ToString() : null;
+        ClassName.Length = 0;
+        return Native.GetClassName(hwnd, ClassName, ClassName.Capacity) > 0 ? ClassName.ToString() : null;
     }
 
     // Polls once now (so the first init already knows), then every PollMs, and SettleMs after window events.
@@ -240,13 +276,35 @@ public class Presentation : IDisposable
         settle = new System.Windows.Forms.Timer();
         settle.Interval = SettleMs;
         settle.Tick += delegate { settle.Stop(); Poll(); };
-        Hook();
+        if (!suspended) Hook(); else timer.Stop();
+    }
+
+    // 1.1.12: while the pet is hidden or the session locked nothing is checked (no poll, no hooks: other apps' window
+    // events no longer wake this thread); coming back checks at once.
+    public void Suspend(bool on)
+    {
+        if (on == suspended) return;
+        suspended = on;
+        if (timer == null) return;
+        if (on)
+        {
+            timer.Stop();
+            settle.Stop();
+            Unhook();
+        }
+        else
+        {
+            Hook();
+            timer.Start();
+            Poll();
+        }
     }
 
     // Out of context (delivered on this thread's message loop), other processes only; a range that cannot be hooked is
     // left to the 2 s poll.
     void Hook()
     {
+        if (hooks.Count > 0) return;
         hookProc = OnWinEvent;
         foreach (uint[] r in HookRanges)
         {
@@ -256,17 +314,41 @@ public class Presentation : IDisposable
         }
     }
 
-    // The cursor and carets move all the time: those (no hwnd, or not OBJID_WINDOW) go before anything is asked.
+    void Unhook()
+    {
+        foreach (IntPtr h in hooks) Native.UnhookWinEvent(h);
+        hooks.Clear();
+    }
+
+    // The cursor and carets move all the time: those (no hwnd, or not OBJID_WINDOW) go before anything is asked; a move
+    // only when it can matter (MoveMatters).
     void OnWinEvent(IntPtr hook, uint eventType, IntPtr hwnd, int idObject, int idChild, uint thread, uint time)
     {
-        if (hwnd == IntPtr.Zero || idObject != OBJID_WINDOW || settle == null || settle.Enabled) return;
-        if (Relevant(eventType, idObject, idChild, Native.GetAncestor(hwnd, Native.GA_ROOT) == hwnd)) settle.Start();
+        if (hwnd == IntPtr.Zero || idObject != OBJID_WINDOW || settle == null || settle.Enabled || suspended) return;
+        if (!Relevant(eventType, idObject, idChild, Native.GetAncestor(hwnd, Native.GA_ROOT) == hwnd)) return;
+        if (eventType == EVENT_OBJECT_LOCATIONCHANGE)
+        {
+            Native.RECT r;
+            if (!Native.GetWindowRect(hwnd, out r) ||
+                !MoveMatters(Rectangle.FromLTRB(r.Left, r.Top, r.Right, r.Bottom), lastMonitors, On)) return;
+        }
+        settle.Start();
     }
 
     public void Poll()
     {
         bool busy = IsBusy(query());
-        State s = Decide(busy, zOrder != null ? zOrder() : null, monitors != null ? monitors() : null, petMonitor != null ? petMonitor() : null);
+        Rectangle[] mons = monitors != null ? monitors() : null;
+        Rectangle? pet = petMonitor != null ? petMonitor() : null;
+        lastMonitors = mons ?? new Rectangle[0];
+        Rectangle[] wanted = mons;
+        if (pet.HasValue && (mons == null || Array.IndexOf(mons, pet.Value) < 0))
+        {
+            wanted = new Rectangle[lastMonitors.Length + 1];
+            lastMonitors.CopyTo(wanted, 0);
+            wanted[lastMonitors.Length] = pet.Value;
+        }
+        State s = Decide(busy, zOrder != null ? zOrder(wanted) : null, mons, pet);
         IntPtr was = Window;
         Monitor = s.Monitor;
         Window = s.Window;
@@ -284,8 +366,7 @@ public class Presentation : IDisposable
 
     public void Dispose()
     {
-        foreach (IntPtr h in hooks) Native.UnhookWinEvent(h);
-        hooks.Clear();
+        Unhook();
         if (settle != null) { settle.Stop(); settle.Dispose(); settle = null; }
         if (timer == null) return;
         timer.Stop();

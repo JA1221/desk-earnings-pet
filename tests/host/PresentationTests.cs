@@ -190,4 +190,61 @@ public static class PresentationTests
         Assert.True(!Presentation.Relevant(0x800B, 0, 0, false), "a child window");
         Assert.True(!Presentation.Relevant(0x8005, 0, 0, true), "focus inside an app");
     }
+
+    // 1.1.12: a window that moves or sizes wakes the check only when that can change the answer: it now spans a whole
+    // monitor, or something is full screen already. A progress dialog or a drag elsewhere no longer runs it 6 times a second.
+    public static void Test_OnlyMovesThatCanMatterWakeTheCheck()
+    {
+        Assert.True(!Presentation.MoveMatters(new Rectangle(100, 100, 800, 600), Monitors, false), "a window moving on the laptop");
+        Assert.True(!Presentation.MoveMatters(new Rectangle(-7, 0, 1934, 1047), Monitors, false), "maximized with a taskbar (work area only)");
+        Assert.True(Presentation.MoveMatters(new Rectangle(1920, 0, 1920, 1080), Monitors, false), "now exactly the projector");
+        Assert.True(Presentation.MoveMatters(new Rectangle(-8, -8, 1936, 1096), Monitors, false), "now over the laptop, borders and all");
+        Assert.True(Presentation.MoveMatters(new Rectangle(100, 100, 800, 600), Monitors, true), "anything, while something is full screen");
+        Assert.True(!Presentation.MoveMatters(new Rectangle(0, 0, 0, 0), Monitors, false), "no area");
+        Assert.True(!Presentation.MoveMatters(new Rectangle(0, 0, 1920, 1080), null, false), "no monitors known yet");
+    }
+
+    // 1.1.12: the z-order walk stops once every monitor has its front window (what CoveringWindow looks at); skipped and
+    // zero-size windows do not count, and a monitor nothing overlaps keeps the walk going to the end.
+    public static void Test_ZOrderWalkStopsOnceEveryMonitorHasItsFrontWindow()
+    {
+        Rectangle[] two = { Laptop, Projector };
+        bool[] found = new bool[2];
+        Assert.True(!Presentation.AllFound(Skipped(Laptop), two, found), "a skipped window");
+        Assert.True(!Presentation.AllFound(W(new IntPtr(1), new Rectangle(10, 10, 0, 0)), two, found), "a zero-size window");
+        Assert.True(!Presentation.AllFound(W(new IntPtr(2), new Rectangle(10, 10, 300, 200)), two, found), "the laptop's front window");
+        Assert.True(found[0] && !found[1], "the laptop found, the projector not yet");
+        Assert.True(Presentation.AllFound(W(new IntPtr(3), new Rectangle(2000, 10, 300, 200)), two, found), "the projector's: done");
+        bool[] f2 = new bool[2];
+        Assert.True(Presentation.AllFound(W(new IntPtr(4), new Rectangle(1800, 10, 300, 200)), two, f2), "one window across both");
+        // the same answer as the whole list: the windows after the stop never change CoveringWindow
+        var z = new List<Presentation.TopWindow> { W(Slides, Projector), W(new IntPtr(5), new Rectangle(10, 10, 300, 200)), W(new IntPtr(6), Projector) };
+        bool[] f3 = new bool[2];
+        int n = 0;
+        foreach (var w in z) { n++; if (Presentation.AllFound(w, two, f3)) break; }
+        Assert.Eq(2, n, "stopped after the laptop's front window");
+        Assert.Eq(Presentation.CoveringWindow(z, Projector), Presentation.CoveringWindow(z.GetRange(0, n), Projector), "same answer");
+        Assert.Eq(Presentation.CoveringWindow(z, Laptop), Presentation.CoveringWindow(z.GetRange(0, n), Laptop), "same answer");
+    }
+
+    // 1.1.12: while the pet is hidden or the session locked nothing is checked; coming back checks at once.
+    public static void Test_SuspendStopsTheChecksAndResumeChecksAtOnce()
+    {
+        int polls = 0;
+        using (var p = new Presentation(delegate { polls++; return 0; }))
+        {
+            p.Suspend(true);
+            p.Start();
+            Assert.Eq(1, polls, "the first poll at Start");
+            p.Suspend(true);
+            Assert.Eq(1, polls, "suspended twice: nothing");
+            p.Suspend(false);
+            Assert.Eq(2, polls, "resumed: checks at once");
+            p.Suspend(false);
+            Assert.Eq(2, polls, "resumed twice: once");
+            p.Suspend(true);
+            p.Suspend(false);
+            Assert.Eq(3, polls, "again");
+        }
+    }
 }

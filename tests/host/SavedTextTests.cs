@@ -37,6 +37,32 @@ public static class SavedTextTests
         finally { Directory.Delete(dir, true); }
     }
 
+    // 1.1.12: a save of the very text already on the disk writes nothing (no rewrite, fsync or .bak swap); a new text does.
+    public static void Test_SameTextIsNotWrittenAgain()
+    {
+        string dir = NewDir();
+        try
+        {
+            string path = Path.Combine(dir, "history.json");
+            var s = new SavedText(new TextStore(path), null);
+            Assert.True(s.Save("a"), "saved");
+            DateTime old = new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+            File.SetLastWriteTimeUtc(path, old);
+            Assert.True(s.Save("a"), "the same text: done");
+            Assert.Eq(old, File.GetLastWriteTimeUtc(path), "not written again");
+            Assert.True(!File.Exists(path + ".bak"), "no .bak swap");
+            Assert.True(s.Save("b"), "a new text");
+            Assert.Eq("b", File.ReadAllText(path), "written");
+            Assert.Eq("a", File.ReadAllText(path + ".bak"), "the old one is the .bak");
+            var t = new SavedText(new TextStore(path), null);
+            t.Load();
+            File.SetLastWriteTimeUtc(path, old);
+            Assert.True(t.Save("b"), "the loaded text again");
+            Assert.Eq(old, File.GetLastWriteTimeUtc(path), "not written again after a load either");
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
     public static void Test_LockedFileKeepsNewestAndRetries()
     {
         string dir = NewDir();

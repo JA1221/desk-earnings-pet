@@ -888,6 +888,7 @@ public class AppHost
     void PauseChanged()
     {
         window.SuspendHitPolling(!gate.Running);
+        presentation.Suspend(!gate.Running);   // 1.1.12: nothing to check while hidden or locked; back on, it checks at once
         Send("visibility", new { visible = gate.Running });
     }
 
@@ -968,7 +969,15 @@ public class AppHost
     // The monitor the pet window is on, by its rect (the hidden window PrePlace placed counts too).
     Rectangle? PetMonitor()
     {
-        return Screen.FromRectangle(window.Bounds).Bounds;
+        // 1.1.12: MonitorFromRect directly, not Screen.FromRectangle (a new Screen, and a DC made and dropped on a
+        // multi-monitor PC, each poll)
+        Rectangle b = window.Bounds;
+        Native.RECT r = new Native.RECT { Left = b.Left, Top = b.Top, Right = b.Right, Bottom = b.Bottom };
+        Native.MONITORINFO mi = new Native.MONITORINFO();
+        mi.cbSize = System.Runtime.InteropServices.Marshal.SizeOf(typeof(Native.MONITORINFO));
+        IntPtr mon = Native.MonitorFromRect(ref r, 2);   // MONITOR_DEFAULTTONEAREST
+        if (mon == IntPtr.Zero || !Native.GetMonitorInfo(mon, ref mi)) return Screen.FromRectangle(b).Bounds;
+        return Rectangle.FromLTRB(mi.rcMonitor.Left, mi.rcMonitor.Top, mi.rcMonitor.Right, mi.rcMonitor.Bottom);
     }
 
     void SetPromptRaised(bool on)

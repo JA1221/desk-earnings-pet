@@ -234,7 +234,7 @@ public class PetWindow : Form
     {
         hitRects = cssRects ?? new RectangleF[0];
         if (TakeDpr(dpr)) ApplySize();
-        UpdateClickThrough();
+        UpdateClickThrough(true);
     }
 
     // Stops (true) or restarts (false) the 30 Hz hit poll, e.g. while the session is locked. The last
@@ -423,9 +423,27 @@ public class PetWindow : Form
         if (cssWidth > 0) Size = PetGeometry.WindowSize(cssWidth, cssHeight, Scale());
     }
 
+    // 1.1.12: the 30 Hz poll does the hit test only when something it depends on moved: the cursor, the window, the
+    // scale or the rects (SetHitRects passes force). The cursor resting anywhere costs two cheap calls a tick.
+    private Native.POINT lastCursor;
+    private Native.RECT lastWin;
+    private double lastScale = -1;
+
     private void UpdateClickThrough()
     {
+        UpdateClickThrough(false);
+    }
+
+    private void UpdateClickThrough(bool force)
+    {
         if (!IsHandleCreated) return;
+        Native.POINT p;
+        Native.RECT win;
+        if (!Native.GetCursorPos(out p) || !Native.GetWindowRect(Handle, out win)) { p = new Native.POINT(); win = new Native.RECT(); force = true; }
+        double sc = Scale();
+        if (!force && p.X == lastCursor.X && p.Y == lastCursor.Y && win.Left == lastWin.Left && win.Top == lastWin.Top &&
+            win.Right == lastWin.Right && win.Bottom == lastWin.Bottom && sc == lastScale) return;
+        lastCursor = p; lastWin = win; lastScale = sc;
         bool on = CursorOnHitRect(), through = !on;
         bool? crossed = pointer.Step(on);
         if (crossed.HasValue && PointerChanged != null) PointerChanged(crossed.Value);

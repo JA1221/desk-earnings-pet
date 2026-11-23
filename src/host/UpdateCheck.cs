@@ -185,7 +185,13 @@ public static class UpdateCheck
                 }
             }
         }
-        catch (WebException) { return null; }
+        catch (WebException ex)
+        {
+            // 1.1.12: a 403 / 404 comes as the exception's response: closed now, or its connection stays taken until a
+            // GC (two per host), and the next checks wait for one until they time out
+            if (ex.Response != null) ex.Response.Close();
+            return null;
+        }
         catch (IOException) { return null; }
     }
 }

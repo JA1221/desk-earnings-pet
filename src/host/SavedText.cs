@@ -58,9 +58,11 @@ public class SavedText
         }
     }
 
-    // Keeps text as the newest and tries to write it; false when it is still pending.
+    // Keeps text as the newest and tries to write it; false when it is still pending. 1.1.12: the very text already on
+    // the disk is not written again (no rewrite, fsync and .bak swap for a save that changed nothing).
     public bool Save(string text)
     {
+        if (!Pending && !ReadFailed && text != null && text == Text) return true;
         Text = text;
         Pending = true;
         return Flush();
