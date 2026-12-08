@@ -57,7 +57,16 @@ test('an old 1.0 settings.json reads back with every value unchanged (only layou
   want.privacy.maskMoney=false;
   want.zoom=100;   // 1.1.5 縮放比例
   want.workMode='flex'; want.fixed={start:'08:00',end:'17:30'};   // 1.1.7 上班方式: 彈性
+  want.earlyLock='ask';   // 1.1.13 提早鎖定螢幕: 隔天問我
   eq(s,want); });
+// 1.1.13 提早鎖定螢幕: ask by default and for an older file; planned / leave kept; anything else asks.
+test('earlyLock: ask by default and for an older file; planned and leave stay; anything else asks', function(){
+  eq(QJZ.settings.DEFAULTS.earlyLock,'ask');
+  eq(P('{"workMode":"fixed"}').settings.earlyLock,'ask');
+  eq(P('{"earlyLock":"planned"}').settings.earlyLock,'planned');
+  eq(P('{"earlyLock":"leave"}').settings.earlyLock,'leave');
+  eq(P('{"earlyLock":"never"}').settings.earlyLock,'ask');
+  eq(P('{"earlyLock":true}').settings.earlyLock,'ask'); });
 // 1.1.2 item 10: the money mask, off by default and on an upgrade, a saved one kept.
 test('privacy.maskMoney: off by default and for an older file; a saved true stays; anything else is off', function(){
   eq(QJZ.settings.DEFAULTS.privacy.maskMoney,false);

@@ -285,6 +285,12 @@ QJZ.panels = (function () {
     return '<div class="money-in' + (cls ? ' ' + cls : '') + '"><span>NT$</span>' + textIn(field, 'amt', ' inputmode="decimal" maxlength="16"' + (extra || '')) + '</div>';
   }
   function err(name) { return '<div class="err" data-err="' + name + '"></div>'; }
+  // 1.1.13 提早鎖定螢幕: what happens to a day that ended with a lock, a shutdown or sleep before the planned end
+  var EARLY_LOCK_HINTS = {
+    ask: '還沒到下班時間就鎖定、關機或睡眠，隔天問你是不是提早走了。',
+    planned: '照常算到下班時間，隔天不問。',
+    leave: '鎖定、關機或睡眠的時間就是下班時間，隔天不問。'
+  };
   function hint(text, o) { return '<div class="hint"' + (o ? ' data-o="' + o + '"' : '') + '>' + (text || '') + '</div>'; }
   var WARN = '<div class="pwarn" data-pwarn hidden></div>';
 
@@ -372,6 +378,7 @@ QJZ.panels = (function () {
       return '<div class="card">' +
         line(row('開始算錢', seg('startMode', [['auto', '自動'], ['manual', '手動']])) + hint('', 'modeHint'), ' data-only="flex"') +
         line('<span class="lbl">工作日</span><div class="days">' + days + '</div>' + hint('沒勾的日子不會自動開始。')) +
+        line(row('提早鎖定', seg('earlyLock', [['ask', '隔天問我'], ['planned', '照常算'], ['leave', '算下班']])) + hint('', 'earlyLockHint')) +
         '</div>';
     },
     pet: function () {
@@ -684,6 +691,8 @@ QJZ.panels = (function () {
         fixed ? '' : '上滿 ' + s.hoursPerDay + ' 小時（午休不算）可以下班。');
       // 起算
       segOn(c, 'startMode', s.startMode);
+      segOn(c, 'earlyLock', s.earlyLock);
+      out(c, 'earlyLockHint', EARLY_LOCK_HINTS[s.earlyLock] || '');
       out(c, 'modeHint', s.startMode === 'auto' ? '登入或解鎖 Windows 時開始。' : '要自己按「開始上班」（右鍵選單）。');
       qa(c, '[data-wd]').forEach(function (b) { b.classList.toggle('on', s.workDays.indexOf(+b.getAttribute('data-wd')) >= 0); });
       tglOn(c, 'offDay', t && t.offDay);
@@ -942,6 +951,7 @@ QJZ.panels = (function () {
     else if (name === 'divisor') save({ salary: { divisor: +v } });
     else if (name === 'startMode') save({ startMode: v });
     else if (name === 'workMode') save({ workMode: v === 'fixed' ? 'fixed' : 'flex' });
+    else if (name === 'earlyLock') save({ earlyLock: v });
   }
   // Opens or closes a disclosure of 關於; its texts load the first time it opens.
   function disclose(c, name) {

@@ -10,6 +10,10 @@ QJZ.settings = (function () {
     // fixed.start–fixed.end, and its length comes from them, QJZ.settings.hours). A file without it is 'flex'.
     workMode: 'flex',
     fixed: { start: '08:00', end: '17:30' },
+    // 1.1.13 提早鎖定螢幕: what a day that ended with a lock (or a shutdown / sleep) before its planned end records the
+    // next day. 'ask' (隔天問我: the early-leave question), 'planned' (照常算: on to the planned end, not asked) or
+    // 'leave' (算下班: the lock is the end, not asked). A file without it asks, as before.
+    earlyLock: 'ask',
     workDays: [1, 2, 3, 4, 5],
     pet: { kind: 'hamster', skin: 'p0', names: { cat: '小橘', hamster: '金金' } },
     // current: the last main layout; mini: it was left as the mini badge (M3). The app starts in mini ? M3 : current
@@ -83,6 +87,7 @@ QJZ.settings = (function () {
 
     out.startMode = oneOf(s.startMode, ['auto', 'manual'], d.startMode);
     out.workMode = oneOf(s.workMode, ['flex', 'fixed'], d.workMode);
+    out.earlyLock = oneOf(s.earlyLock, ['ask', 'planned', 'leave'], d.earlyLock);
     // both times or neither: a bad one, or an end not after the start, falls back to the defaults
     var fx = isObj(s.fixed) ? s.fixed : {}, fs = hm(fx.start, null), fe = hm(fx.end, null);
     if (fs !== null && fe !== null && QJZ.time.parseHM(fe) > QJZ.time.parseHM(fs)) { out.fixed.start = fs; out.fixed.end = fe; }

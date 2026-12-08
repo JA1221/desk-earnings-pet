@@ -98,6 +98,32 @@
     ok(lastSave(e.sent, 'saveHistory') !== null, 'answer flushes a save');
     QJZ.app._reset();
   });
+  // 1.1.13 提早鎖定螢幕: 照常算 closes the day at its planned end, 算下班 at the lock; neither asks
+  test('app init: earlyLock planned / leave close an early-locked day without asking', function () {
+    var y = rec('2026-11-11', 540, { lastLockMs: at(11, 15, 0) }), planned, leave;
+    [['planned', null], ['leave', at(11, 15, 0)]].forEach(function (c) {
+      var e = mk(at(12, 10, 0));
+      init(e, { history: hist([y]), settings: JSON.stringify({ salary: { mode: 'monthly', amount: 50000, divisor: 22 }, earlyLock: c[0] }) });
+      var s = QJZ.app.state, d = s.history.days['2026-11-11'];
+      eq(s.pendingQuestion, null, c[0] + ': not asked');
+      eq(d.endMs, c[1], c[0] + ': the end');
+      ok(d.earned > 0, c[0] + ': closed');
+      if (c[0] === 'planned') planned = d.earned; else leave = d.earned;
+      QJZ.app._reset();
+    });
+    ok(planned > leave, 'on to the planned end counts more than up to the lock');
+  });
+  test('app: earlyLock set to planned while the question waits answers it that way', function () {
+    var e = mk(at(12, 10, 0));
+    init(e, { history: hist([rec('2026-11-11', 540, { lastLockMs: at(11, 15, 0) })]) });
+    var s = QJZ.app.state;
+    eq(s.pendingQuestion, { day: '2026-11-11', lockMs: at(11, 15, 0) }, 'ask: asked');
+    QJZ.app.saveSettings({ earlyLock: 'planned' });
+    eq(s.pendingQuestion, null, 'answered');
+    eq([s.history.days['2026-11-11'].endMs, s.history.days['2026-11-11'].lastLockMs], [null, null], 'kept to the planned end');
+    ok(s.history.days['2026-11-11'].earned > 0, 'closed');
+    QJZ.app._reset();
+  });
   test('app init: older open record without a question is closed, today stays open', function () {
     var e = mk(at(12, 10, 0));
     init(e, { history: hist([rec('2026-11-11', 540, {})]) });

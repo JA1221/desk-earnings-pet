@@ -156,6 +156,12 @@ QJZ.app = (function () {
     }
     if (allowQuestion) {
       var q = QJZ.day.earlyLeaveQuestion(rec, state.settings);
+      // 1.1.13 提早鎖定螢幕: 照常算 / 算下班 answer it the user's way, without asking
+      if (q && state.settings.earlyLock !== 'ask') {
+        state.history.days[rec.day] = QJZ.history.closeDay(QJZ.day.resolveEarlyLeave(rec, state.settings.earlyLock === 'leave'), state.settings);
+        markHistory();
+        return;
+      }
       if (q) {
         if (state.pendingQuestion) answerQuestion(false, true);   // an even older question: decline it
         state.pendingQuestion = q;
@@ -437,6 +443,8 @@ QJZ.app = (function () {
     var prev = state.settings;
     state.settings = QJZ.settings.parse(JSON.stringify(merge(state.settings, isPlain(patch) ? patch : {}))).settings;
     applyFixed(prev, state.settings);
+    // 1.1.13: 提早鎖定螢幕 set to 照常算 / 算下班 while the question waits: answered that way at once
+    if (state.pendingQuestion && state.settings.earlyLock !== 'ask') answerQuestion(state.settings.earlyLock === 'leave', true);
     applySound();
     applyDisplay();
     markSettings();

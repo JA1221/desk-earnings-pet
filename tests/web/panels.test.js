@@ -512,6 +512,22 @@
     done();
   });
 
+  // 1.1.13 提早鎖定螢幕 in 薪水和時間: 隔天問我 by default; a pick is saved and its hint follows
+  test('panels DOM: 提早鎖定螢幕 picks how an early lock counts', function () {
+    var e = mk(at(12, 10, 0));
+    e.menu('settings');
+    ok($(e, '[data-pane=time] [data-seg=earlyLock]'), 'in 薪水和時間');
+    ok($(e, '[data-seg=earlyLock] [data-v=ask]').classList.contains('on'), '隔天問我 by default');
+    ok(text(e, '[data-o=earlyLockHint]').indexOf('隔天問你') >= 0, text(e, '[data-o=earlyLockHint]'));
+    $(e, '[data-seg=earlyLock] [data-v=planned]').click();
+    eq(QJZ.app.state.settings.earlyLock, 'planned');
+    ok($(e, '[data-seg=earlyLock] [data-v=planned]').classList.contains('on'));
+    eq(text(e, '[data-o=earlyLockHint]'), '照常算到下班時間，隔天不問。');
+    $(e, '[data-seg=earlyLock] [data-v=leave]').click();
+    eq(QJZ.app.state.settings.earlyLock, 'leave');
+    done();
+  });
+
   test('panels DOM: every 1.0 setting is still there, once, in its tab; 今天休假 and 調整起算時間 come first', function () {
     var e = mk(at(12, 10, 0));
     e.menu('settings');
