@@ -90,7 +90,7 @@ public static class WindowPositionsTests
     }
 
     // 1.1.2: the shared anchor is one more entry, "anchor", beside the layouts; its w / h are the physical size of the
-    // window it was set with. The layouts' own entries stay as they are (a downgrade to 1.1.1 still reads them).
+    // window it was set with. The layouts' own entries stay as they are.
     public static void Test_AnchorIsAnEntryBesideTheLayouts()
     {
         WindowPositions p = WindowPositions.Parse("{\"U1\":{\"x\":-602,\"y\":520,\"w\":347,\"h\":609}}");

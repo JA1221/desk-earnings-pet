@@ -213,7 +213,7 @@ QJZ.behavior = (function () {
   Brain.prototype.knock = function (now) { if (this.cued !== 'focus') this.waveAt = now; };
 
   return {
-    IDLES: IDLES, base: base, pickIdle: pickIdle, slackDay: slackDay, SLACK_FOR: SLACK_FOR, SLACK_DAY: SLACK_DAY, rng: rng, Poker: Poker, Brain: Brain,
+    base: base, pickIdle: pickIdle, slackDay: slackDay, rng: rng, Poker: Poker, Brain: Brain,
     PET_MS: PET_MS, EAT_MS: 3000, HOP_MS: 2400, WAVE_MS: WAVE_MS, STRETCH_MS: STRETCH_MS, SIP_MS: SIP_MS
   };
 })();

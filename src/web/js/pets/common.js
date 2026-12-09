@@ -167,5 +167,5 @@ QJZ.pets.common = (function () {
   }
 
   return { L0: L0, ST: ST, star4: star4, blushLines: blushLines, scribble: scribble, badge: badge, seed: seed, keys: keys, defs: defs, grainPattern: grainPattern,
-    ANIMATED: ANIMATED, filterStatic: filterStatic, smooth: smooth, blob: blob, softTri: softTri, innerTri: innerTri, mirrorX: mirrorX };
+    filterStatic: filterStatic, blob: blob, softTri: softTri, innerTri: innerTri, mirrorX: mirrorX };
 })();

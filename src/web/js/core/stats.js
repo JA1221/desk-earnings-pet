@@ -102,5 +102,5 @@ QJZ.stats = (function () {
     return t;
   }
 
-  return { PERIODS: PERIODS, METRICS: METRICS, range: range, series: series, earliest: earliest, top: top, niceMax: niceMax };
+  return { range: range, series: series, earliest: earliest, top: top };
 })();

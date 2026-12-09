@@ -8,8 +8,8 @@ window.QJZ = window.QJZ || {};
 //               disclosure button each, loaded the first time they open), in five tabs (simplification #9, 1.1 #9):
 //               薪水和時間 (今天, 薪資, 工時, 起算), 寵物 (寵物, 音效), 健康 (QJZ.panelsHealth), 畫面 (版型, 動力加成),
 //               其他 (開機, 隱私, 關於).
-//               1.1.5: 畫面 has 縮放比例 (zoom, its own section: a select of 50–150 %, the same setting as Ctrl+wheel and
-//               Ctrl+± / Ctrl+0, QJZ.zoomKeys), and 關於 a 檢查更新 button beside the version (app.checkUpdate: the app's one
+//               1.1.5: 畫面 has 縮放比例 (zoom, its own section: a select of 50–150 %, the same setting as Ctrl+wheel,
+//               QJZ.zoomKeys; 1.1.14: Ctrl+± / Ctrl+0 no longer zoom), and 關於 a 檢查更新 button beside the version (app.checkUpdate: the app's one
 //               network request) with its result and, for a new version or none found, a link (app.openUpdate).
 //               1.1.6: a new version the host can install also gets 更新 (app.installUpdate) and its progress.
 //               今天 comes first: 今天休假 (today counts 0), after 下班 繼續上班 (app.resumeWork), and 調整今天的起算時間;
@@ -1215,15 +1215,15 @@ QJZ.panels = (function () {
     _mount: _mount, _update: _update, _reset: reset,
     // The markup and runtime helpers, for the sections other modules draw (QJZ.panelsHealth). c: the mounted panel.
     kit: {
-      line: line, row: row, tgl: tgl, seg: seg, hint: hint, esc: esc, stepper: stepper, disclosure: disclosure, WARN: WARN,
-      out: out, q: q, qa: qa, show: show, tglOn: tglOn, segOn: segOn, save: save, st: st, avatar: avatar, petId: petId
+      line: line, row: row, tgl: tgl, hint: hint, esc: esc, stepper: stepper, disclosure: disclosure, WARN: WARN,
+      out: out, q: q, qa: qa, show: show, tglOn: tglOn, save: save, st: st, avatar: avatar, petId: petId
     },
     util: {
       needsOnboarding: needsOnboarding, initialPanel: initialPanel, onboardingPatch: onboardingPatch, checkAmount: checkAmount,
-      amountInputText: amountInputText, checkItem: checkItem, normHM: normHM, checkLunch: checkLunch, checkFixed: checkFixed, hoursText: hoursText, startAt: startAt,
+      amountInputText: amountInputText, checkItem: checkItem, normHM: normHM, checkLunch: checkLunch, startAt: startAt,
       toggleDay: toggleDay, stepHours: stepHours, comboFromEvent: comboFromEvent, hotkeyText: hotkeyText, storageText: storageText,
       previousMonths: previousMonths, questionText: questionText,
-      questionModel: questionModel, salaryPreview: salaryPreview
+      questionModel: questionModel
     }
   };
 })();

@@ -112,5 +112,5 @@ QJZ.prompt = (function () {
     return { kind: p.kind, icon: ICONS[p.kind], title: title, sub: sub, waterLine: waterLine, buttons: buttons };
   }
 
-  return { initial: initial, step: step, answer: answer, drank: drank, asks: asks, view: view, LINES: LINES, GATE_MS: GATE_MS, WAVE_MS: WAVE_MS };
+  return { initial: initial, step: step, answer: answer, drank: drank, asks: asks, view: view, LINES: LINES, WAVE_MS: WAVE_MS };
 })();

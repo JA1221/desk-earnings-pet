@@ -121,7 +121,6 @@
 .panel .vol{display:inline-flex;align-items:center;gap:8px}
 .panel .vol input{width:150px;accent-color:var(--money)}
 .panel .vol b{font-family:"Fredoka",var(--font);font-size:13px;min-width:38px;text-align:right}
-.panel .line.dim .vol{opacity:.45}
 .panel .hkrow{display:flex;align-items:center;gap:8px;margin-top:6px}
 .panel .hk{width:160px;text-align:center;cursor:pointer;caret-color:transparent;font-family:"Fredoka",var(--font)}
 .panel .hk.cap{background:#FFF4D6;border-style:dashed}

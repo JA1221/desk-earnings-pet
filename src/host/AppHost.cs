@@ -67,7 +67,7 @@ using Microsoft.Web.WebView2.Core;
 //   (ExitStamp); the next start hands it to the page as init lastExitMs, with the .bak texts (init backups) and
 //   whether the window had to go opaque (init forceOpaque).
 // - 1.1.5 縮放比例: settings zoom (a percent, PageZoom) is the WebView2 ZoomFactor, set before the page loads and on the
-//   page's setZoom {percent} (設定 → 畫面, Ctrl+wheel, Ctrl+± / Ctrl+0). The page's DPR includes it, so sizes, hit rects,
+//   page's setZoom {percent} (設定 → 畫面, Ctrl+wheel). The page's DPR includes it, so sizes, hit rects,
 //   U10's dock margin and U7's desk follow. A window that would not fit its work area at the chosen zoom gets a lower
 //   one, never below 100 % (PageZoom.Fit, again for every setLayout and after a drop on another monitor). A zoom change
 //   resizes the window from its top-left, kept inside its work area (U10 re-docks; U7 seated on the taskbar edge stays
@@ -90,7 +90,7 @@ using Microsoft.Web.WebView2.Core;
 // actions drink (記一杯水) and pomodoro do not show a hidden window (ShowRescue.MenuShows).
 public class AppHost
 {
-    public const string Version = "1.1.13";   // also the exe's version block (AssemblyInfo.cs) and the page's 關於
+    public const string Version = "1.1.14";   // also the exe's version block (AssemblyInfo.cs) and the page's 關於
     const string Origin = "https://app.qjz/";
     const int MaxCssSize = 4096;     // largest page size accepted from setLayout, CSS px
     const int MaxHitRects = 64;
@@ -743,12 +743,6 @@ public class AppHost
     {
         if (layout == "U10") return;
         if (WindowPlacer.DragMovesAnchor(layout, panelInPlace)) placer.SetAnchor(window.Bounds);   // 1.1.2: not U10, not a panel beside
-        if (layout != WindowPlacer.PanelLayout)
-        {
-            // The layout's own 1.1.1 entry, no longer read for placement: kept up to date for a downgrade.
-            placer.Remember(layout, window.Location);
-            placer.RememberSize(layout, layoutCss);
-        }
     }
 
     static double Dpr(Dictionary<string, object> d)

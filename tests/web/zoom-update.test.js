@@ -1,4 +1,4 @@
-// 1.1.5 item 1 (縮放比例: the setting, 設定 → 畫面, Ctrl+wheel and Ctrl+± / Ctrl+0, the 「110%」 tip) and item 4 (檢查更新 in
+// 1.1.5 item 1 (縮放比例: the setting, 設定 → 畫面, Ctrl+wheel, the 「110%」 tip; 1.1.14: Ctrl+± / Ctrl+0 no longer zoom) and item 4 (檢查更新 in
 // 設定 → 其他). The host's side (ZoomFactor, the window sizes, the one request) is tested in tests/host.
 // 2026-11-12 is a Thursday.
 (function () {
@@ -24,19 +24,6 @@
     eq([Z.next(140, 1), Z.next(60, -1)], [150, 50]);
     eq([Z.next(130, 0), Z.next(50, 0)], [100, 100], 'reset');
     eq(Z.next(105, 1), 120, 'an off-step value snaps first (105 -> 110), then steps');
-  });
-
-  test('zoom: Ctrl + = / numpad + in, Ctrl + - / numpad - out, Ctrl + 0 resets; nothing else', function () {
-    function k(o) { o.ctrlKey = o.ctrlKey !== false; return Z.keyStep(o); }
-    eq([k({ key: '=', code: 'Equal' }), k({ key: '+', code: 'Equal', shiftKey: true }), k({ key: '+', code: 'NumpadAdd' })], [1, 1, 1], 'in');
-    eq([k({ key: '-', code: 'Minus' }), k({ key: '_', code: 'Minus', shiftKey: true }), k({ key: '-', code: 'NumpadSubtract' })], [-1, -1, -1], 'out');
-    eq([k({ key: '0', code: 'Digit0' }), k({ key: '0', code: 'Numpad0' })], [0, 0], 'reset');
-    eq(k({ key: '=', code: 'Equal', ctrlKey: false }), null, 'without Ctrl');
-    eq(k({ key: '=', code: 'Equal', altKey: true }), null, 'Ctrl+Alt is a hotkey, not zoom');
-    eq(k({ key: '=', code: 'Equal', metaKey: true }), null, 'Win');
-    eq([k({ key: 'h', code: 'KeyH' }), k({ key: '1', code: 'Digit1' }), k({ key: 'Control', code: 'ControlLeft' })], [null, null, null], 'other keys');
-    eq(k({ key: '+', code: '' }), 1, 'by key when there is no code');
-    eq(Z.keyStep(null), null);
   });
 
   test('zoom: Ctrl + wheel, one step per notch; small deltas (a touchpad) add up', function () {
@@ -102,36 +89,30 @@
   }
   function tipText(e) { var t = e.root.querySelector('.tip.ztip'); return t ? t.textContent : null; }
 
-  test('zoom DOM: Ctrl + = / - / 0 change the one setting, save it, tell the host and show the tip', function () {
+  test('zoom DOM: Ctrl + wheel changes the one setting, saves it, tells the host and shows the tip', function () {
     var e = mk();
-    var ev = key(document.body, { key: '=', code: 'Equal' });
-    ok(ev.defaultPrevented, 'the browser does not zoom too');
+    wheel(e.root, -100);
     eq(QJZ.app.state.settings.zoom, 110);
     eq(of(e.sent, 'setZoom'), [{ percent: 110 }], 'the host applies it');
     ok(of(e.sent, 'saveSettings').length > 0 && JSON.parse(of(e.sent, 'saveSettings').pop().text).zoom === 110, 'saved at once');
     eq(tipText(e), '110%', 'the tip');
-    key(document.body, { key: '+', code: 'NumpadAdd' });
+    wheel(e.root, -100);
     eq(QJZ.app.state.settings.zoom, 120);
     eq(e.root.querySelectorAll('.tip.ztip').length, 1, 'one tip at a time');
     eq(tipText(e), '120%');
-    key(document.body, { key: '-', code: 'NumpadSubtract' });
-    key(document.body, { key: '-', code: 'Minus' });
-    eq(QJZ.app.state.settings.zoom, 100);
-    key(document.body, { key: '+', code: 'Equal', shiftKey: true });
-    key(document.body, { key: '0', code: 'Digit0' });
-    eq(QJZ.app.state.settings.zoom, 100, 'Ctrl + 0');
-    eq(tipText(e), '100%');
-    eq(of(e.sent, 'setZoom').map(function (p) { return p.percent; }), [110, 120, 110, 100, 110, 100]);
     done();
   });
 
-  test('zoom DOM: a held Ctrl + = is one step, its auto-repeats ignored (review M-7)', function () {
-    var e = mk();
-    key(document.body, { key: '=', code: 'Equal' });
-    var rep = new KeyboardEvent('keydown', { key: '=', code: 'Equal', ctrlKey: true, repeat: true, bubbles: true, cancelable: true });
-    document.body.dispatchEvent(rep);
-    ok(rep.defaultPrevented, 'the browser does not zoom on a repeat either');
-    eq([QJZ.app.state.settings.zoom, of(e.sent, 'setZoom').length], [110, 1]);
+  // 1.1.14: the keys are gone (the wheel and 設定 → 畫面 stay); the host keeps WebView2's own zoom keys off
+  test('zoom DOM: Ctrl + = / - / 0 and the numpad keys do not zoom', function () {
+    var e = mk({ zoom: 120 });
+    [{ key: '=', code: 'Equal' }, { key: '+', code: 'NumpadAdd' }, { key: '-', code: 'Minus' }, { key: '-', code: 'NumpadSubtract' },
+      { key: '0', code: 'Digit0' }].forEach(function (k) {
+      var ev = key(document.body, k);
+      ok(!ev.defaultPrevented, k.code + ': left alone');
+    });
+    eq([QJZ.app.state.settings.zoom, of(e.sent, 'setZoom').length, tipText(e)], [120, 0, null]);
+    eq(QJZ.zoomKeys.keyStep, undefined, 'no key reading left');
     done();
   });
 
@@ -170,15 +151,15 @@
     }
   });
 
-  test('zoom DOM: at 150 % Ctrl + = stays and only shows the tip; at 50 % Ctrl + - too', function () {
+  test('zoom DOM: at 150 % a notch up stays and only shows the tip; at 50 % a notch down too', function () {
     var e = mk({ zoom: 150 });
-    key(document.body, { key: '=', code: 'Equal' });
+    wheel(e.root, -100);
     eq(QJZ.app.state.settings.zoom, 150);
     eq(of(e.sent, 'setZoom'), [], 'nothing changes');
     eq(tipText(e), '150%', 'the tip says where it is');
     done();
     e = mk({ zoom: 50 });
-    key(document.body, { key: '-', code: 'Minus' });
+    wheel(e.root, 100);
     eq([QJZ.app.state.settings.zoom, of(e.sent, 'setZoom').length, tipText(e)], [50, 0, '50%']);
     done();
   });
@@ -199,19 +180,7 @@
     done();
   });
 
-  test('zoom DOM: the hotkey field keeps Ctrl + 0 and Ctrl + - for itself', function () {
-    var e = mk();
-    e.menu('settings');
-    $(e, '[data-tab=other]').click();
-    var hk = $(e, '[data-f=hotkey]');
-    ok(hk, 'the hotkey field');
-    key(hk, { key: '0', code: 'Digit0' });
-    key(hk, { key: '-', code: 'Minus' });
-    eq(of(e.sent, 'setZoom'), [], 'not zoomed');
-    done();
-  });
-
-  test('zoom DOM: 設定 → 畫面 has 縮放比例 (50–150 %); a pick changes the same setting; keys move the pick', function () {
+  test('zoom DOM: 設定 → 畫面 has 縮放比例 (50–150 %); a pick changes the same setting; the wheel moves the pick', function () {
     var e = mk();
     e.menu('settings');
     $(e, '[data-tab=display]').click();
@@ -220,21 +189,21 @@
     eq(Array.prototype.map.call(sel.options, function (o) { return o.textContent; }),
       ['50%', '60%', '70%', '80%', '90%', '100%', '110%', '120%', '130%', '140%', '150%']);
     eq(sel.value, '100');
-    ok($(e, '[data-sec=zoom]').textContent.indexOf('Ctrl') >= 0, 'the hint names the shortcuts');
+    ok($(e, '[data-sec=zoom]').textContent.indexOf('Ctrl') >= 0, 'the hint names the wheel');
     sel.value = '130';
     sel.dispatchEvent(new Event('change', { bubbles: true }));
     eq(QJZ.app.state.settings.zoom, 130);
     eq(of(e.sent, 'setZoom'), [{ percent: 130 }]);
-    key(document.body, { key: '-', code: 'Minus' });
+    wheel(e.root, 100);
     QJZ.panels._update();
-    eq(sel.value, '120', 'the pick follows a key');
+    eq(sel.value, '120', 'the pick follows the wheel');
     done();
   });
 
   test('zoom DOM: the tip is inside the window, near its top, and not a hit rect', function () {
     ['U1', 'U7', 'U10', 'M3'].forEach(function (name) {
       var e = mk({ first: name });
-      key(document.body, { key: '=', code: 'Equal' });
+      wheel(e.root, -100);
       var t = e.root.querySelector('.tip.ztip'), lay = e.root.querySelector('.lay'), box = lay ? lay.getBoundingClientRect() : null;
       ok(t, name + ': a tip');
       var r = t.getBoundingClientRect();

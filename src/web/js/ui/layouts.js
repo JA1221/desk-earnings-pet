@@ -2163,10 +2163,10 @@ QJZ.layouts = (function () {
     MAIN: MAIN, ALL: ALL, NAMES: NAMES, GROUPS: GROUPS,
     util: {
       hms: hms, left: left, clockText: clockText, statusKey: statusKey, STATUS: STATUS,
-      isMain: isMain, backTarget: backTarget, lastLayout: lastLayout, itemAt: itemAt, cardAt: cardAt, nextRot: nextRot, CARD_MS: CARD_MS, ITEM_MS: ITEM_MS, rateText: rateText, remainPhrase: remainPhrase, m3Sub: m3Sub,
-      DBL_MS: DBL_MS, CAP_MS: CAP_MS, QUICK_MS: QUICK_MS, HOLD_MS: HOLD_MS, HOLD_SHOW_MS: HOLD_SHOW_MS, TIP_MS: TIP_MS, STAND_TIP: STAND_TIP, hoverOutMs: hoverOutMs,
+      isMain: isMain, backTarget: backTarget, lastLayout: lastLayout, itemAt: itemAt, cardAt: cardAt, nextRot: nextRot, CARD_MS: CARD_MS, rateText: rateText, remainPhrase: remainPhrase, m3Sub: m3Sub,
+      DBL_MS: DBL_MS, CAP_MS: CAP_MS, HOLD_MS: HOLD_MS, HOLD_SHOW_MS: HOLD_SHOW_MS, STAND_TIP: STAND_TIP, hoverOutMs: hoverOutMs,
       heartsText: heartsText, model: model, subRect: subRect, outer: outer, layoutBox: layoutBox, discRects: discRects,
-      DISC_BANDS: DISC_BANDS, measureBands: measureBands, bandRects: bandRects, bandStats: function () { return bandStats; },
+      DISC_BANDS: DISC_BANDS, measureBands: measureBands, bandRects: bandRects,
       PETONLY_VB: PETONLY_VB, PET_HIT: PET_HIT, PET_HIT_TALL: PET_HIT_TALL, petHit: petHit, bandKey: bandKey, vbPoint: vbPoint,
       anchorBubble: anchorBubble, VIEWBOX: VIEWBOX
     }

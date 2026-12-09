@@ -8,7 +8,7 @@ using System.Web.Script.Serialization;
 // {"U1":{"x":100,"y":200,"w":347,"h":593},"U7":{"x":-900,"y":40}}. Both parts are optional per layout.
 // 1.1.2: one more entry, "anchor", is the shared spot of every layout but U10 (WindowPlacer): its x / y is the top-left
 // and its w / h the PHYSICAL size of the window it was set with (a layout's w / h are CSS px). 1.1.1 reads it as a layout
-// it never shows, so a downgrade keeps it and writes it back unchanged; the layouts' own entries stay readable for it.
+// it never shows, so a downgrade keeps it and writes it back unchanged; the layouts' own entries are kept as they are.
 // Unreadable text and bad values are skipped, never thrown.
 public class WindowPositions
 {

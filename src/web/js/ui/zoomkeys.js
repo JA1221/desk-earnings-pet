@@ -1,11 +1,9 @@
 window.QJZ = window.QJZ || {};
-// 1.1.5 縮放比例, the quick way: in a 錢進中 window, Ctrl + = (or numpad +) zooms in one step, Ctrl + - (or numpad -) out,
-// Ctrl + 0 back to 100 %, and Ctrl + wheel over it one step per notch (no click first). It is the one setting of
-// 設定 → 畫面 (settings zoom, QJZ.settings.ZOOM): saved, sent to the host (app.setZoom -> setZoom, the WebView2 ZoomFactor,
-// whose own Ctrl + wheel / Ctrl + ± stay off) and shown for a moment as a tip such as 「110%」 (QJZ.layouts.zoomTip).
-// Keys need the keyboard, so they work in the layouts that take it (1 經典直式, 2 遊戲畫面, 3, 4, 5 and the panels); the
-// wheel works over any window's visible part (elsewhere the window clicks through). The hotkey field of 設定 → 其他 keeps
-// its keys. No global hotkey, no menu item.
+// 1.1.5 縮放比例, the quick way: Ctrl + wheel over a 錢進中 window, one step per notch (no click first). It is the one
+// setting of 設定 → 畫面 (settings zoom, QJZ.settings.ZOOM): saved, sent to the host (app.setZoom -> setZoom, the WebView2
+// ZoomFactor, whose own Ctrl + wheel / Ctrl + ± stay off) and shown for a moment as a tip such as 「110%」
+// (QJZ.layouts.zoomTip). The wheel works over any window's visible part (elsewhere the window clicks through).
+// 1.1.14: the keys (Ctrl + = / - / 0) are gone: the wheel and the setting are enough. No global hotkey, no menu item.
 QJZ.zoomKeys = (function () {
   var NOTCH = 50;          // wheel delta that makes one step (a mouse notch is 100; a touchpad's small deltas add up)
   var WHEEL_IDLE_MS = 400; // a pause this long starts the sum again
@@ -20,15 +18,6 @@ QJZ.zoomKeys = (function () {
   function next(percent, dir) {
     if (dir === 0) return QJZ.settings.DEFAULTS.zoom;
     return snap(snap(percent) + (dir > 0 ? 1 : -1) * range()[2]);
-  }
-  // A keydown -> 1 (in), -1 (out), 0 (reset) or null (not a zoom key). Ctrl alone (Shift allowed: Ctrl + + is Ctrl+Shift+=).
-  function keyStep(e) {
-    if (!e || !e.ctrlKey || e.altKey || e.metaKey) return null;
-    var c = e.code || '', k = e.key || '';
-    if (c === 'Equal' || c === 'NumpadAdd' || (!c && (k === '=' || k === '+'))) return 1;
-    if (c === 'Minus' || c === 'NumpadSubtract' || (!c && (k === '-' || k === '_'))) return -1;
-    if (c === 'Digit0' || c === 'Numpad0' || (!c && k === '0')) return 0;
-    return null;
   }
   // A wheel summer: each call takes a deltaY and gives 1 (in: the wheel turned up), -1 or 0; a step resets the sum, so
   // one notch is one step.
@@ -52,13 +41,6 @@ QJZ.zoomKeys = (function () {
     app.setZoom(p);
     if (QJZ.layouts && QJZ.layouts.zoomTip) QJZ.layouts.zoomTip(p + '%');
   }
-  function onKey(e) {
-    var dir = keyStep(e);
-    if (dir === null || (e.target && e.target.closest && e.target.closest('[data-f=hotkey]'))) return;
-    e.preventDefault();
-    if (e.repeat) return;   // a held key is one step, not a save and a host resize per auto-repeat (review M-7)
-    apply(dir);
-  }
   var wheelAt = 0;
   function onWheel(e) {
     if (!e.ctrlKey) return;
@@ -77,17 +59,15 @@ QJZ.zoomKeys = (function () {
     if (bound) return;
     var t = (opts && opts.target) || document;
     wheel = wheeler();
-    document.addEventListener('keydown', onKey, true);
     t.addEventListener('wheel', onWheel, { passive: false });
     bound = t;
   }
   function reset() {
     if (!bound) return;
-    document.removeEventListener('keydown', onKey, true);
     bound.removeEventListener('wheel', onWheel, { passive: false });
     bound = null;
     wheelAt = 0;
   }
 
-  return { start: start, _reset: reset, next: next, keyStep: keyStep, wheeler: wheeler };
+  return { start: start, _reset: reset, next: next, wheeler: wheeler };
 })();

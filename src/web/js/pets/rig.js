@@ -210,5 +210,5 @@ QJZ.pets.rig = (function () {
     }
   }
 
-  return { grow: grow, front: front, taper: taper, arms: arms, GRIP: GRIP, phoneAt: phoneAt };
+  return { grow: grow, front: front, arms: arms, GRIP: GRIP, phoneAt: phoneAt };
 })();

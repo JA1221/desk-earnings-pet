@@ -488,7 +488,7 @@ public class PetWindow : Form
 
             await web.EnsureCoreWebView2Async(await WebViewEnv.GetAsync());
             CoreWebView2Settings s = web.CoreWebView2.Settings;
-            s.IsZoomControlEnabled = false;   // the page handles Ctrl+wheel / Ctrl+± itself (1.1.5): its zoom goes through the setting
+            s.IsZoomControlEnabled = false;   // the page handles Ctrl+wheel itself (1.1.5): its zoom goes through the setting; Ctrl+± does nothing
             web.ZoomFactor = zoom;
             s.IsPinchZoomEnabled = false;
             s.AreDefaultContextMenusEnabled = false;

@@ -20,7 +20,6 @@ QJZ.lines = (function () {
   var SOUND = { cat: '喵', hamster: '吱' };
   var NAME = { cat: '小橘', hamster: '金金' };
   var FOOD = { cat: '小魚乾', hamster: '瓜子' };
-  var BASE = ['idle', 'typing', 'sprint', 'lunchSleep', 'celebrate', 'waitBag'];
   var DEFAULT_ITEMS = [{ name: '珍奶', price: 65 }, { name: '便當', price: 100 }, { name: '拿鐵', price: 120 }];
 
   var SHARED = {
@@ -296,5 +295,5 @@ QJZ.lines = (function () {
     return fill(cands[cands.length - 1], c) || '';
   }
 
-  return { STATES: STATES, BASE: BASE, templates: templates, fill: fill, pick: pick };
+  return { STATES: STATES, templates: templates, fill: fill, pick: pick };
 })();

@@ -11,8 +11,8 @@ using System.Windows.Forms;
 // The window the anchor was set with comes back exactly, an overhang the user chose included (ScreenFit.Clamp, as 1.1.1
 // kept a saved spot). A drop in any layout but U10 moves the anchor (DragMovesAnchor), a panel's only when it is shown in
 // place (it is that window); a panel beside its window does not. U10 docks on the monitor the window is on (AppHost.DockCapsule); its last dock spot is kept as its own entry
-// for the next start in U10. The layouts' own entries (1.1.1) are still written on a drop and stay readable for a
-// downgrade, but only the upgrade reads them: with no anchor in window.json, the first layout placed takes its own saved
+// for the next start in U10. The layouts' own spots (1.1.1) are no longer written on a drop (1.1.14); only the upgrade
+// reads them: with no anchor in window.json, the first layout placed takes its own saved
 // spot as the anchor (SeedAnchor), so a start in the layout the user left shows exactly where 1.1.1 showed it.
 // PANEL (設定, 紀錄, onboarding, the questions) opens at the top-left of the window it came from, fully inside that
 // window's work area (PanelBounds, 1.1.1), or in place when the page asks (1.1.2 item 3: the same window, untouched).
